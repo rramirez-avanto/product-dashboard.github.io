@@ -1,0 +1,38 @@
+[
+  {
+    "Release": "1.68.9 - Hotfix External API Services",
+    "DevelopmentDone": "2025-10-28T04:00:00.000Z",
+    "Handover": "2025-10-29T04:00:00.000Z",
+    "DeploymentDate": "2025-10-29T04:00:00.000Z"
+  },
+  {
+    "Release": "1.69 - OFS",
+    "DevelopmentDone": "2025-10-30T04:00:00.000Z",
+    "Handover": "2025-11-12T04:00:00.000Z",
+    "DeploymentDate": null
+  },
+  {
+    "Release": "1.70 - SIF Import",
+    "DevelopmentDone": "2025-11-06T04:00:00.000Z",
+    "Handover": "2025-11-14T04:00:00.000Z",
+    "DeploymentDate": null
+  },
+  {
+    "Release": "1.71 - Cache Infrastructure & Enhancements",
+    "DevelopmentDone": "2025-12-04T04:00:00.000Z",
+    "Handover": null,
+    "DeploymentDate": null
+  },
+  {
+    "Release": "1.72 - External API & Platform Endurance",
+    "DevelopmentDone": "2025-12-18T04:00:00.000Z",
+    "Handover": null,
+    "DeploymentDate": null
+  },
+  {
+    "Release": "1.73 - Entities",
+    "DevelopmentDone": "2026-01-08T04:00:00.000Z",
+    "Handover": null,
+    "DeploymentDate": null
+  }
+]

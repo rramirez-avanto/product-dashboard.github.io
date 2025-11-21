@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Manager Dashboard</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.css">
+    <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+</head>
+<body>
+    <aside class="left-panel" id="contact-panel">
+        <div>
+            <img src="Avanto.png" alt="Avanto Logo" class="panel-logo">
+            <h2 class="panel-title">Product Department</h2>
+            <p class="panel-description">
+                This dashboard tracks key metrics, initiative progress, and team performance for the Product Department.
+            </p>
+        </div>
+
+        <!-- Contact cards will be populated by JS -->
+
+    </aside>
+
+    <main class="main-content">
+        <div class="dashboard-header">
+            <div>
+                <h1>Product Department Dashboard</h1>
+                <p>Tracking key metrics and initiative progress</p>
+            </div>
+            <div id="date-display" class="date-display"></div>
+        </div>
+
+        <div class="filter-panel">
+            <div class="filter-dropdown" data-filter-key="BA">
+                <button class="filter-btn">BA</button>
+                <div class="filter-options"></div>
+            </div>
+            <div class="filter-dropdown" data-filter-key="Designer">
+                <button class="filter-btn">Designer</button>
+                <div class="filter-options"></div>
+            </div>
+            <div class="filter-dropdown" data-filter-key="Team ">
+                <button class="filter-btn">Team</button>
+                <div class="filter-options"></div>
+            </div>
+            <div class="filter-dropdown" data-filter-key="Delivery Q">
+                <button class="filter-btn">Delivery Q</button>
+                <div class="filter-options"></div>
+            </div>
+        </div>
+
+        <div class="metrics-grid"></div>
+
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3 class="chart-title">Initiatives by BA & Designer</h3>
+                <canvas id="ba-designer-chart"></canvas>
+            </div>
+            <div class="chart-container" id="ba-completion-container">
+                <h3 class="chart-title">% of Completion by BA & Designer</h3>
+                <canvas id="ba-completion-chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3 class="chart-title">Initiatives By Delivery Status</h3>
+                <canvas id="delivery-status-chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3 class="chart-title">Avg Days to Concept vs Target</h3>
+                <canvas id="avg-days-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3 class="chart-title">Avg Days to Concept By BA</h3>
+                <canvas id="avg-days-by-ba-chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3 class="chart-title">Delivery Status by BA</h3>
+                <canvas id="delivery-status-by-ba-chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3 class="chart-title">GWOW Gate 1 Status</h3>
+                <canvas id="gwow-gate1-chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3 class="chart-title">GWOW Gate 1 Status by BA</h3>
+                <canvas id="gwow-status-by-ba-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-container gantt-chart-container">
+                <h3 class="chart-title">Initiatives by Quarter</h3>
+                <div id="initiatives-by-q-gantt"></div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3 class="chart-title">Bug Attendance Variation (Monthly)</h3>
+                <canvas id="bugs-chart"></canvas>
+            </div>
+            <div class="chart-container gantt-chart-container">
+                <h3 class="chart-title">Release Plan Timeline</h3>
+                <div id="release-plan-gantt"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let fullData = []; // Store the full dataset
+        const API_URL = "https://script.google.com/macros/s/AKfycbwfL1LSdblDCQ7hfn4pzfuY07iO2czQs9z_sUzLyLMN18mCjf6W0huqDoZIingMUZdI2A/exec";
+        let baCompletionChart; // To hold the radar chart instance
+        let gate1StatusChart; // To hold the doughnut chart instance
+        let designerChart; // To hold the designer chart instance
+        let deliveryStatusChart; // Now a Pie Chart
+        let baDesignerChart;
+        let avgDaysChart;
+        let initiativesByQChart;
+        let bugsChart;
+        let releasePlanChart;
+        let avgDaysByBaChart;
+        let deliveryStatusByBaChart;
+        let gwowStatusByBaChart;
+        let bugsData = [];
+        let releasesData = [];
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchDataAndRender();
+            setCurrentDate();
+        });
+        async function fetchDataAndRender() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                fullData = await response.json();
+                console.log("Data fetched:", fullData);
+
+                populateFilters(fullData);
+                setupFilterListeners();
+                renderDashboard(fullData);
+
+                // Fetch and render bugs chart
+                bugsData = await (await fetch('bugs.json')).json();
+                renderBugsChart(bugsData);
+
+                // Fetch and render release plan chart
+                releasesData = await (await fetch('releases.json')).json();
+                renderReleaseTimeline(releasesData);
+
+                // Re-render KPIs now that all data is available
+                renderKpis(fullData);
+
+                // Fetch and render contact panel
+                const pdResponse = await fetch('pd.json');
+                renderContactPanel(await pdResponse.json());
+
+            } catch (error) {
+                console.error("Fetch error:", error);
+                alert(`Failed to load data from Google Sheets.\n\nError: ${error.message}`);
+            }
+        }
+
+        function populateFilters(data) {
+            document.querySelectorAll('.filter-dropdown').forEach(dropdown => {
+                const key = dropdown.dataset.filterKey;
+                const optionsContainer = dropdown.querySelector('.filter-options');
+                let uniqueValues;
+
+                if (key === "BA") {
+                    uniqueValues = ["Andrés Triana", "Alejandro Moreno", "Reyniel Ramirez"];
+                } else {
+                    uniqueValues = [...new Set(data.map(item => item[key]).filter(Boolean))].sort();
+                }
+                
+                optionsContainer.innerHTML = ''; // Clear previous options
+                uniqueValues.forEach(value => {
+                    const optionEl = document.createElement('div');
+                    optionEl.className = 'filter-option';
+                    optionEl.innerHTML = `
+                        <label>
+                            <input type="checkbox" value="${value}">
+                            <span>${value}</span>
+                        </label>
+                    `;
+                    optionsContainer.appendChild(optionEl);
+                });
+            });
+        }
+
+        function setupFilterListeners() {
+            // Logic to open/close dropdowns
+            document.querySelectorAll('.filter-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const options = button.nextElementSibling;
+                    if (options) {
+                        // Close all other open dropdowns
+                        document.querySelectorAll('.filter-options.show').forEach(openDropdown => {
+                            if (openDropdown !== options) {
+                                openDropdown.classList.remove('show');
+                            }
+                        });
+                        options.classList.toggle('show');
+                    }
+                });
+            });
+
+            // Logic to apply filter on checkbox change
+            document.querySelectorAll('.filter-options').forEach(container => {
+                container.addEventListener('change', () => {
+                    applyFilters();
+                });
+            });
+
+            // Close dropdowns when clicking outside
+            window.addEventListener('click', () => {
+                document.querySelectorAll('.filter-options.show').forEach(openDropdown => {
+                    openDropdown.classList.remove('show');
+                });
+            });
+
+        }
+
+        function applyFilters() {
+            const filters = {};
+            document.querySelectorAll('.filter-dropdown').forEach(dropdown => {
+                const key = dropdown.dataset.filterKey;
+                const selected = Array.from(dropdown.querySelectorAll('input:checked')).map(cb => cb.value);
+                if (selected.length > 0) {
+                    filters[key] = selected;
+                }
+            });
+
+            const filteredData = fullData.filter(row => {
+                return Object.entries(filters).every(([key, values]) => {
+                    return values.includes(row[key]);
+                });
+            });
+
+            // If no filters are active, show all data
+            renderDashboard(Object.keys(filters).length > 0 ? filteredData : fullData);
+        }
+
+        function resetFilters() {
+            document.querySelectorAll('.filter-dropdown input:checked').forEach(cb => {
+                cb.checked = false;
+            });
+            renderDashboard(fullData);
+        }
+
+        function setCurrentDate() {
+            const dateContainer = document.getElementById('date-display');
+            const today = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            dateContainer.textContent = today.toLocaleDateString('en-US', options);
+        }
+
+        function renderKpis(data) {
+            const metricsGrid = document.querySelector('.metrics-grid');
+            let cardsHtml = '';
+            // Card 1: Total Initiatives
+            const totalInitiatives = Array.isArray(data) ? data.length : 0;
+            cardsHtml += `
+                <div class="metric-card">
+                    <div class="metric-label">Total Initiatives</div>
+                    <div class="metric-value">${totalInitiatives}</div>
+                </div>
+            `;
+
+            // Card 2: % Completion
+            let avgCompletion = 0;
+            if (Array.isArray(data) && data.length > 0) {
+                const completionValues = data
+                    .map(item => item['% Completion'])
+                    .filter(val => typeof val === 'number' && !isNaN(val));
+
+                if (completionValues.length > 0) {
+                    const sumCompletion = completionValues.reduce((sum, val) => sum + val, 0);
+                    avgCompletion = (sumCompletion / completionValues.length) * 100;
+                }
+            }
+            cardsHtml += `
+                <div class="metric-card">
+                    <div class="metric-label">% Completion</div>
+                    <div class="metric-value">${avgCompletion.toFixed(1)}<span style="font-size: 24px; color: #6b7280;">%</span></div>
+                </div>
+            `;
+            metricsGrid.innerHTML = cardsHtml;
+
+            // Card 3: Avg Days to Concept
+            let avgEffortDays = 0;
+            if (Array.isArray(data) && data.length > 0) {
+                const effortValues = data
+                    .map(item => item['Effort in Days'])
+                    .filter(val => typeof val === 'number' && !isNaN(val));
+
+                if (effortValues.length > 0) {
+                    const sumEffort = effortValues.reduce((sum, val) => sum + val, 0);
+                    avgEffortDays = sumEffort / effortValues.length;
+                }
+            }
+            cardsHtml += `
+                <div class="metric-card">
+                    <div class="metric-label">Avg Days to Concept</div>
+                    <div class="metric-value">${avgEffortDays.toFixed(1)}</div>
+                </div>
+            `;
+
+            // Card 4: Avg % Bugs Attended
+            let avgBugAttendance = 0;
+            if (bugsData.length > 0) {
+                const totalBugsReported = bugsData.reduce((sum, item) => sum + item.BugsReported, 0);
+                const totalBugsAttended = bugsData.reduce((sum, item) => sum + item.BugsAttended, 0);
+
+                if (totalBugsReported > 0) {
+                    avgBugAttendance = (totalBugsAttended / totalBugsReported) * 100;
+                }
+            }
+            cardsHtml += `
+                <div class="metric-card">
+                    <div class="metric-label">Avg % Bugs Attended</div>
+                    <div class="metric-value" style="color: #f472b6;">${avgBugAttendance.toFixed(1)}<span style="font-size: 24px;">%</span></div>
+                </div>
+            `;
+
+            // Card 5: Planned Releases
+            const plannedReleases = releasesData.length;
+            cardsHtml += `
+                <div class="metric-card">
+                    <div class="metric-label">Planned Releases</div>
+                    <div class="metric-value">${plannedReleases}</div>
+                </div>
+            `;
+
+            metricsGrid.innerHTML = cardsHtml;
+        }
+
+        function renderContactPanel(contacts) {
+            const panel = document.getElementById('contact-panel');
+            contacts.forEach(contact => {
+                const cardHtml = `
+                    <div class="contact-card">
+                        <img src="${contact.photo_src}" alt="${contact.Name}" class="contact-photo">
+                        <div class="contact-info">
+                            <div class="name">${contact.Name}</div>
+                            <div class="role">${contact.Role}</div>
+                            <div class="email">${contact.Email}</div>
+                        </div>
+                    </div>
+                `;
+                panel.innerHTML += cardHtml;
+            });
+
+            // Create and append the "Contact Us" button
+            const reyniel = contacts.find(c => c.Name === "Reyniel Ramirez");
+            if (reyniel) {
+                const toEmail = reyniel.Email;
+                const ccEmails = contacts
+                    .filter(c => c.Name !== "Reyniel Ramirez")
+                    .map(c => c.Email)
+                    .join(',');
+
+                const mailtoLink = `mailto:${toEmail}?cc=${ccEmails}`;
+
+                // Add the prompt message
+                const promptMessage = document.createElement('p');
+                promptMessage.className = 'contact-us-prompt';
+                promptMessage.textContent = 'For any product initiative or product requirement, contact us.';
+                panel.appendChild(promptMessage);
+
+                const button = document.createElement('a');
+                button.href = mailtoLink;
+                button.className = 'contact-us-btn';
+                button.textContent = 'Contact Us';
+                panel.appendChild(button);
+
+                const footer = document.createElement('div');
+                footer.className = 'panel-footer';
+                footer.textContent = 'Powered by Avanto. All rights reserved.';
+                panel.appendChild(footer);
+            }
+        }
+
+        function renderDashboard(data) {
+            renderKpis(data);
+            renderBaDesignerCompletionChart(data);
+            renderGate1StatusChart(data);
+            // renderDesignerChart(data); // Replaced by combined chart
+            renderDeliveryStatusChart(data);
+            renderBaDesignerChart(data);
+            renderAvgDaysChart(data);
+            renderInitiativesByQChart(data);
+            renderAvgDaysByBaChart(data);
+            renderDeliveryStatusByBaChart(data);
+            renderGwowStatusByBaChart(data);
+        }
+
+        function renderReleaseTimeline(releasesData) {
+            const ganttContainer = document.getElementById('release-plan-gantt');
+            ganttContainer.innerHTML = ''; // Clear previous chart
+
+            const tasks = releasesData.map((release, index) => {
+                if (!release.DevelopmentDone) return null;
+
+                // Format date to YYYY-MM-DD
+                const devDoneDate = new Date(release.DevelopmentDone).toISOString().split('T')[0];
+
+                return {
+                    id: `release_${index}`,
+                    name: release.Release,
+                    start: devDoneDate,
+                    end: devDoneDate, // Represent as a milestone (1-day task)
+                    progress: 100,
+                    custom_class: 'bar-milestone' // Custom class for styling
+                };
+            }).filter(Boolean);
+
+            if (tasks.length === 0) {
+                ganttContainer.innerHTML = '<p class="placeholder-text" style="text-align: center; padding: 20px;">No release data to display.</p>';
+                return;
+            }
+
+            releasePlanChart = new Gantt("#release-plan-gantt", tasks, {
+                view_mode: 'Week',
+                bar_height: 12,
+                padding: 25,
+                custom_popup_html: (task) => `<div class="gantt-popup"><strong>${task.name}</strong><br>Dev Done: ${task.start}</div>`
+            });
+        }
+
+        function renderBugsChart(bugsData) {
+            const labels = bugsData.map(d => d.Month);
+            const reportedData = bugsData.map(d => d.BugsReported);
+            const attendedData = bugsData.map(d => d.BugsAttended);
+            const rateData = bugsData.map(d => d.AttendanceRate * 100);
+
+            const ctx = document.getElementById('bugs-chart').getContext('2d');
+            if (bugsChart) bugsChart.destroy();
+
+            bugsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Bugs Reported',
+                            data: reportedData,
+                            backgroundColor: 'rgba(156, 163, 175, 0.6)', // Gray
+                            yAxisID: 'y',
+                        },
+                        {
+                            label: 'Bugs Attended',
+                            data: attendedData,
+                            backgroundColor: 'rgba(59, 130, 246, 0.6)', // Blue
+                            yAxisID: 'y',
+                        },
+                        {
+                            label: 'Attendance Rate',
+                            data: rateData,
+                            type: 'line',
+                            borderColor: 'rgb(16, 185, 129)', // Green
+                            tension: 0.3,
+                            yAxisID: 'y1',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Number of Bugs' }
+                        },
+                        y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Attendance Rate (%)' }, min: 0, max: 100 }
+                    }
+                }
+            });
+        }
+
+        function renderBaDesignerCompletionChart(data) {
+            const personCompletionData = {};
+
+            // Group completion values by person (can be BA or Designer)
+            data.forEach(item => {
+                const completion = item['% Completion'];
+                if (typeof completion === 'number' && !isNaN(completion)) {
+                    const ba = item['BA'];
+                    const designer = item['Designer'];
+
+                    if (ba) {
+                        if (!personCompletionData[ba]) personCompletionData[ba] = [];
+                        personCompletionData[ba].push(completion);
+                    }
+                    if (designer) {
+                        if (!personCompletionData[designer]) personCompletionData[designer] = [];
+                        personCompletionData[designer].push(completion);
+                    }
+                }
+            });
+
+            const labels = Object.keys(personCompletionData);
+            const avgData = labels.map(person => {
+                const values = personCompletionData[person];
+                const sum = values.reduce((a, b) => a + b, 0);
+                return (sum / values.length) * 100; // Calculate average and convert to percentage
+            });
+
+            const ctx = document.getElementById('ba-completion-chart').getContext('2d');
+            if (baCompletionChart) baCompletionChart.destroy();
+
+            baCompletionChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{ label: 'Avg. % Completion', data: avgData, fill: true, backgroundColor: 'rgba(59, 130, 246, 0.2)', borderColor: 'rgb(59, 130, 246)', pointBackgroundColor: 'rgb(59, 130, 246)', pointBorderColor: '#fff', pointHoverBackgroundColor: '#fff', pointHoverBorderColor: 'rgb(59, 130, 246)' }]
+                }
+            });
+        }
+
+        function renderDeliveryStatusChart(data) {
+            const statusCounts = {};
+            data.forEach(item => {
+                const status = item['Delivery Status'];
+                if (status) {
+                    statusCounts[status] = (statusCounts[status] || 0) + 1;
+                }
+            });
+
+            const labels = Object.keys(statusCounts);
+            const counts = Object.values(statusCounts);
+
+            const ctx = document.getElementById('delivery-status-chart').getContext('2d');
+
+            if (deliveryStatusChart) {
+                deliveryStatusChart.destroy();
+            }
+
+            // Changed to Pie Chart
+            deliveryStatusChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Count',
+                        data: counts,
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.7)',  // Blue
+                            'rgba(16, 185, 129, 0.7)',  // Green
+                            'rgba(107, 114, 128, 0.7)', // Gray
+                            'rgba(75, 192, 192, 0.7)',  // Teal
+                            'rgba(147, 197, 253, 0.7)'  // Light Blue
+                        ],
+                        hoverOffset: 4
+                    }]
+                }
+            });
+        }
+
+        function renderBaDesignerChart(data) {
+            const personCounts = {};
+            const allowedPeople = [
+                "Sebastian Balderas",
+                "Andrés Triana",
+                "Alejandro Moreno",
+                "Diego Zuluaga",
+                "Reyniel Ramirez"
+            ];
+
+            data.forEach(item => {
+                const ba = item['BA'];
+                const designer = item['Designer'];
+
+                if (ba && allowedPeople.includes(ba)) personCounts[ba] = (personCounts[ba] || 0) + 1;
+                if (designer && allowedPeople.includes(designer)) personCounts[designer] = (personCounts[designer] || 0) + 1;
+            });
+
+            const sortedLabels = Object.keys(personCounts).sort((a, b) => personCounts[b] - personCounts[a]);
+            const sortedCounts = sortedLabels.map(label => personCounts[label]);
+
+            const ctx = document.getElementById('ba-designer-chart').getContext('2d');
+            if (baDesignerChart) baDesignerChart.destroy();
+
+            baDesignerChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sortedLabels,
+                    datasets: [{
+                        label: '# of Initiatives',
+                        data: sortedCounts,
+                        backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                        borderColor: 'rgb(16, 185, 129)',
+                        borderWidth: 1
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderAvgDaysChart(data) {
+            let avgEffortDays = 0;
+            const effortValues = data.map(item => item['Effort in Days']).filter(val => typeof val === 'number' && !isNaN(val));
+            if (effortValues.length > 0) {
+                avgEffortDays = effortValues.reduce((sum, val) => sum + val, 0) / effortValues.length;
+            }
+
+            const targetDays = 15; // 3 weeks
+            const backgroundColor = avgEffortDays > targetDays ? 'rgba(252, 165, 165, 0.8)' : 'rgba(75, 192, 192, 0.6)'; // Lighter red for over, Teal for under
+            const borderColor = avgEffortDays > targetDays ? 'rgb(239, 68, 68)' : 'rgb(75, 192, 192)';
+
+            const ctx = document.getElementById('avg-days-chart').getContext('2d');
+            if (avgDaysChart) avgDaysChart.destroy();
+
+            avgDaysChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Average', 'Target'],
+                    datasets: [{
+                        data: [avgEffortDays, targetDays],
+                        backgroundColor: [backgroundColor, 'rgba(156, 163, 175, 0.6)'], // Target bar is gray
+                        borderColor: [borderColor, 'rgb(156, 163, 175)'],
+                        borderWidth: 1
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderInitiativesByQChart(data) {
+            const ganttContainer = document.getElementById('initiatives-by-q-gantt');
+            ganttContainer.innerHTML = ''; // Clear previous chart
+
+            const getQuarterDates = (dateInput) => {
+                if (!dateInput) return null;
+
+                const qString = String(dateInput).trim();
+                let year, qNum;
+
+                // Check for a full date (e.g., "2024-03-15" or "3/15/2024")
+                const date = new Date(qString);
+                if (!isNaN(date.getTime())) {
+                    year = date.getFullYear();
+                    qNum = Math.floor(date.getMonth() / 3) + 1;
+                } else {
+                    // Check for formats like "2024-Q1", "Q1 2024", etc.
+                    const match = qString.match(/(\d{4})|Q(\d)/gi);
+                    if (!match || match.length < 2) return null;
+
+                    for (const part of match) {
+                        if (part.length === 4) year = parseInt(part);
+                        if (part.toUpperCase().startsWith('Q')) qNum = parseInt(part.substring(1));
+                    }
+                }
+
+                if (!year || !qNum) return null;
+
+                if (qNum === 1) return { start: `${year}-01-01`, end: `${year}-03-31` };
+                if (qNum === 2) return { start: `${year}-04-01`, end: `${year}-06-30` };
+                if (qNum === 3) return { start: `${year}-07-01`, end: `${year}-09-30` };
+                if (qNum === 4) return { start: `${year}-10-01`, end: `${year}-12-31` };
+                return null;
+            };
+
+            const tasks = data.map((item, index) => {
+                const dates = getQuarterDates(item['Delivery Q']);
+                if (!dates) return null;
+
+                return {
+                    id: `task_${index}`,
+                    name: item['Initiative'],
+                    start: dates.start,
+                    end: dates.end,
+                    progress: (item['% Completion'] || 0) * 100,
+                    dependencies: '',
+                    custom_class: 'initiative-bar' // Add this class
+                };
+            }).filter(Boolean); // Remove null tasks
+
+            if (tasks.length === 0) {
+                ganttContainer.innerHTML = '<p class="placeholder-text" style="text-align: center; padding: 20px;">No initiatives with valid quarter data to display.</p>';
+                return;
+            }
+
+            initiativesByQChart = new Gantt("#initiatives-by-q-gantt", tasks, {
+                header_height: 50,
+                column_width: 30,
+                step: 24,
+                view_modes: ['Quarter Day', 'Half Day', 'Day', 'Week', 'Month'],
+                bar_height: 20,
+                bar_corner_radius: 3,
+                arrow_curve: 5,
+                padding: 18,
+                view_mode: 'Week',
+                date_format: 'YYYY-MM-DD',
+                language: 'en'
+            });
+        }
+
+        function renderGate1StatusChart(data) {
+            const statusCounts = {};
+            const allowedStatuses = ["Complete", "Incomplete"];
+
+            data.forEach(item => {
+                const status = item['GWOW Gate 1 Status'];
+                if (status && allowedStatuses.includes(status)) { // Only count if a status exists and is in the allowed list
+                    statusCounts[status] = (statusCounts[status] || 0) + 1;
+                }
+            });
+
+            const labels = Object.keys(statusCounts);
+            const counts = Object.values(statusCounts);
+
+            const backgroundColors = labels.map(label => {
+                if (label === 'Complete') return 'rgba(75, 192, 192, 0.7)'; // Teal
+                if (label === 'Incomplete') return 'rgba(156, 163, 175, 0.7)'; // Gray
+                return 'rgba(201, 203, 207, 0.7)'; // Grey for any other case
+            });
+
+            const ctx = document.getElementById('gwow-gate1-chart').getContext('2d');
+
+            if (gate1StatusChart) {
+                gate1StatusChart.destroy(); // Destroy the old chart instance
+            }
+
+            gate1StatusChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Status Count',
+                        data: counts,
+                        backgroundColor: backgroundColors,
+                        hoverOffset: 4
+                    }]
+                }
+            });
+        }
+
+        function renderAvgDaysByBaChart(data) {
+            const allowedBAs = ["Andrés Triana", "Alejandro Moreno", "Reyniel Ramirez"];
+            const baEffortData = {};
+
+            allowedBAs.forEach(ba => baEffortData[ba] = []);
+
+            data.forEach(item => {
+                const ba = item['BA'];
+                const effort = item['Effort in Days'];
+                if (allowedBAs.includes(ba) && typeof effort === 'number' && !isNaN(effort)) {
+                    baEffortData[ba].push(effort);
+                }
+            });
+
+            const labels = Object.keys(baEffortData);
+            const avgData = labels.map(ba => {
+                const values = baEffortData[ba];
+                if (values.length === 0) return 0;
+                const sum = values.reduce((a, b) => a + b, 0);
+                return sum / values.length;
+            });
+
+            const ctx = document.getElementById('avg-days-by-ba-chart').getContext('2d');
+            if (avgDaysByBaChart) avgDaysByBaChart.destroy();
+
+            avgDaysByBaChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Avg Effort Days',
+                        data: avgData,
+                        backgroundColor: 'rgba(75, 192, 192, 0.6)',
+                        borderColor: 'rgb(75, 192, 192)',
+                        borderWidth: 1
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderDeliveryStatusByBaChart(data) {
+            const allowedBAs = ["Andrés Triana", "Alejandro Moreno", "Reyniel Ramirez"];
+            const statuses = [...new Set(data.map(item => item['Delivery Status']).filter(Boolean))];
+            const statusColors = {
+                'Early': 'rgba(59, 130, 246, 0.7)',      // Blue
+                'On Time': 'rgba(16, 185, 129, 0.7)',      // Green
+                'Delay': 'rgba(230, 241, 165, 0.7)',       // Teal
+                'Not Started': 'rgba(163, 230, 211, 0.7)'   // Light Mint Green
+            };
+
+            const datasets = statuses.map(status => {
+                return {
+                    label: status,
+                    data: allowedBAs.map(ba => {
+                        return data.filter(item => item['BA'] === ba && item['Delivery Status'] === status).length;
+                    }),
+                    backgroundColor: statusColors[status] || 'rgba(201, 203, 207, 0.7)'
+                };
+            });
+
+            const ctx = document.getElementById('delivery-status-by-ba-chart').getContext('2d');
+            if (deliveryStatusByBaChart) deliveryStatusByBaChart.destroy();
+
+            deliveryStatusByBaChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: allowedBAs,
+                    datasets: datasets
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    scales: {
+                        x: {
+                            stacked: true,
+                        },
+                        y: {
+                            stacked: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderGwowStatusByBaChart(data) {
+            const allowedBAs = ["Andrés Triana", "Alejandro Moreno", "Reyniel Ramirez"];
+            const allowedStatuses = ["Complete", "Incomplete"];
+            const statusColors = {
+                'Complete': 'rgba(75, 192, 192, 0.7)', // Teal
+                'Incomplete': 'rgba(156, 163, 175, 0.7)' // Gray
+            };
+
+            const datasets = allowedStatuses.map(status => {
+                return {
+                    label: status,
+                    data: allowedBAs.map(ba => {
+                        return data.filter(item => item['BA'] === ba && item['GWOW Gate 1 Status'] === status).length;
+                    }),
+                    backgroundColor: statusColors[status]
+                };
+            });
+
+            const ctx = document.getElementById('gwow-status-by-ba-chart').getContext('2d');
+            if (gwowStatusByBaChart) gwowStatusByBaChart.destroy();
+
+            gwowStatusByBaChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: allowedBAs,
+                    datasets: datasets
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    scales: {
+                        x: {
+                            stacked: true,
+                        },
+                        y: {
+                            stacked: true
+                        }
+                    }
+                }
+            });
+        }
+
+    </script>
+</body>
+</html>

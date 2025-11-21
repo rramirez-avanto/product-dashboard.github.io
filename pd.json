@@ -1,0 +1,32 @@
+[
+  {
+    "Name": "Reyniel Ramirez",
+    "Email": "rramirez@goavanto.com",
+    "photo_src": "https://ca.slack-edge.com/T03JCP028B1-U08L55RGJTA-172f2bce9574-512",
+    "Role": "Head of Product"
+  },
+  {
+    "Name": "Andrés Triana",
+    "Email": "atriana@goavanto.com",
+    "photo_src": "https://ca.slack-edge.com/T03JCP028B1-U055QTBUWCW-f4f004fe6cb1-512",
+    "Role": "Business Analyst"
+  },
+  {
+    "Name": "Alejandro Moreno",
+    "Email": "hmoreno@goavanto.com",
+    "photo_src": "https://ca.slack-edge.com/T03JCP028B1-U05372UMR0X-d1510fa6df63-512",
+    "Role": "Busineess Analystr"
+  },
+  {
+    "Name": "Sebastian Balderas",
+    "Email": "sebastian.balderas@agiledreamteam.com",
+    "photo_src": "https://ca.slack-edge.com/T03JCP028B1-U06DWCT58HL-820d7b5566e9-512",
+    "Role": "Product Designer"
+  },
+  {
+    "Name": "Diego Zuluaga",
+    "Email": "Diego.zuluaga@agenticdream.com",
+    "photo_src": "https://ca.slack-edge.com/T03JCP028B1-U09DN1E4B1R-d06f3ba524a0-512",
+    "Role": "Product Manager"
+  }
+]
